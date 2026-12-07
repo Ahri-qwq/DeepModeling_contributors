@@ -130,7 +130,7 @@ def test_papers_share_one_section_and_primary_authors_do_not_depend_on_model(mon
         return row
 
     def model(*args, thinking, deadline, validate):
-        assert args[3]["max_items"] == 5
+        assert args[3]["max_items"] == 2
         assert args[3]["current_source_ids"] == ["blog#384"]
         if model_unavailable:
             raise TimeoutError("offline")
@@ -185,7 +185,7 @@ def test_daily_groups_issue_and_related_prs_but_keeps_independent_work(monkeypat
         assert "example#1" in args[3]["current_source_ids"]
         return validate({"items": [{"title": current[ref]["title"], "text": "涉及导出流程。",
                                     "refs": [ref], "stage_source": ref}
-                                   for ref in ("example#1", "example#3", "example#2", "example#4")]})
+                                   for ref in ("example#1", "example#2", "example#4")]})
 
     monkeypatch.setattr(community, "_model_json", model)
     stories = community._generate(current, {}, [], "deepmodeling", datetime.fromisoformat(START),
@@ -299,7 +299,7 @@ def test_papers_appendix_preserves_other_story_order():
     assert [story["sources"][0]["label"] for story in stories] == [*refs[1:], refs[0]]
 
 
-@pytest.mark.parametrize("count", [0, 2, 4, 5, 6])
+@pytest.mark.parametrize("count", [0, 2, 3])
 def test_daily_story_count_can_follow_activity(count):
     records = community._event_records(UpsertResult([_pr("deepmd-kit", n, "工程更新") for n in range(1, count + 1)], []), True)
     items = [{"title": "改动提案", "text": "有新的改动。", "refs": [ref], "stage_source": ref} for ref in records]
@@ -312,21 +312,21 @@ def test_daily_hard_limit_rejects_seven_stories():
 
 
 def test_daily_card_limits_visible_sections_and_preserves_papers_example():
-    pending = UpsertResult([_pr("example", n, "工程更新", f"author{n}") for n in range(1, 7)], [])
+    pending = UpsertResult([_pr("example", n, "工程更新", f"author{n}") for n in range(1, 5)], [])
     records = community._event_records(pending, True)
     items = [{"title": f"进展 {n}", "text": "有新的改动。", "refs": [ref, *[other for other in records if other != ref][:4]],
               "stage_source": ref} for n, ref in enumerate(records, start=1)]
-    stories = community._validated_items({"items": items}, records, max_sources=5, max_people=None)
+    stories = community._validated_items({"items": items}, records, limit=4, max_sources=5, max_people=None)
     papers = [{"paper_batch_member": True, "title": f"项目 {n}", "text": "", "stage": "有修改提案",
                "resource_counts": {"net_change": n}, "people": [{"login": f"paper{n}", "role": "提交改动"}],
                "sources": [{"label": f"blog#{n}", "url": f"https://github.com/deepmodeling/blog/pull/{n}"}]}
               for n in range(1, 7)]
     body = daily_card_text(card.render_community(digest.build(pending), [*stories, *papers], "2026-11-13"))
-    assert body.count("**example｜") == 5
+    assert body.count("**example｜") == 2
     assert body.count("**官网 Papers｜") == 1
     assert "项目 6 论文清单拟净增 6 篇" in body
     assert "来源：[blog#6]" in body and "[blog#5]" not in body
-    assert "有修改提案：[@author1]" in body and "等 5 人" in body
+    assert "有修改提案：[@author1]" in body and "等 4 人" in body
 
 
 def test_recurring_blog_requires_complete_dated_post_files(monkeypatch):

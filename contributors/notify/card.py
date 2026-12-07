@@ -17,7 +17,7 @@ from .digest import MAX_ITEMS, Digest
 # 飞书请求体上限 20 KB（官方文档）。留 2 KB 余量给签名等顶层字段，
 # 超过就逐级降级 —— 宁可少列几条，也不能整条消息发不出去。
 SIZE_LIMIT = 18 * 1024
-DAILY_MAX_STORIES = 6
+DAILY_MAX_STORIES = 3
 DAILY_MAX_PEOPLE = 3
 DAILY_MAX_SOURCES = 5
 LINK_IN_PROSE = re.compile(
