@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DeepModeling 社区看板</title>
+<title>DeepModeling 社区开源软件看板</title>
 <link rel="icon" type="image/png" href="/assets/favicon.png">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <style>
@@ -30,7 +30,7 @@
     font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
     line-height: 1.5;
   }
-  .wrap { max-width: 960px; margin: 0 auto; padding: 40px 24px 80px; }
+  .wrap { max-width: 1500px; margin: 0 auto; padding: 40px 24px 80px; }
   header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; flex-wrap: wrap; gap: 12px; }
   h1 { font-size: 20px; font-weight: 600; margin: 0; display: flex; align-items: center; gap: 10px; }
   /* logo 比标题字号略大（28 vs 20），和文字基线居中对齐成一个品牌组。
@@ -39,13 +39,22 @@
   .brand-logo { width: 28px; height: 28px; border-radius: 6px; flex: none; display: block; }
   nav a {
     display: inline-flex; align-items: center; gap: 6px;
-    color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600;
+    color: var(--accent-dark); text-decoration: none; font-size: 14px; font-weight: 600;
     padding: 8px 16px; border-radius: 8px;
-    background: linear-gradient(135deg, var(--accent), var(--accent-dark));
-    box-shadow: 0 2px 8px rgba(79,95,217,0.28);
+    background: var(--panel);
+    box-shadow: inset 0 0 0 1px var(--border);
     border: none;
+    white-space: nowrap;
+    cursor: pointer;
   }
-  nav a:hover { box-shadow: 0 3px 12px rgba(79,95,217,0.4); }
+  nav a:hover { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-dark); }
+  /* 当前页（本看板）用深色主按钮标示，与媒体/赛事看板的选中态逻辑一致 */
+  nav a.active {
+    background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(79,95,217,0.28);
+    cursor: default;
+  }
 
   .range-bar { display: flex; gap: 8px; margin-bottom: 40px; flex-wrap: wrap; align-items: center; }
   .range-bar button {
@@ -86,6 +95,17 @@
   select.picker:focus { outline: none; border-color: var(--accent); }
   .range-bar .spacer { flex: 1 1 auto; }
   .range-bar label.pick-label { font-size: 13px; color: var(--muted); }
+  /* 「年度排行」入口：浅色未选中，逻辑同顶部看板跳转按钮 */
+  .yearly-link {
+    display: inline-flex; align-items: center;
+    color: var(--accent-dark); text-decoration: none;
+    font-size: 13px; font-weight: 500;
+    padding: 6px 14px; border-radius: 6px;
+    background: var(--panel);
+    box-shadow: inset 0 0 0 1px var(--border);
+    white-space: nowrap;
+  }
+  .yearly-link:hover { box-shadow: inset 0 0 0 1px var(--accent); }
 
   /* 加载指示：整页只此一处，就放在日期栏下面。
      原来的做法是每个面板各自显示"加载中…"，一屏会同时闪出四五个占位文字，
@@ -125,7 +145,7 @@
 
   /* 系统设了「减少动态效果」就别做补间，直接给最终值 */
   @media (prefers-reduced-motion: reduce) {
-    .seg-wrap, .kpi .num, .rank-row { transition: none !important; }
+    .seg-wrap, .kpi .num { transition: none !important; }
     .load-status .dot { animation-duration: 2s; }
   }
 
@@ -193,12 +213,7 @@
   }
   .more-btn:hover { background: var(--accent-light); border-color: #d7dafa; }
 
-  .rank-list { display: flex; flex-direction: column; gap: 8px; }
-  .rank-row { display: flex; justify-content: space-between; font-size: 14px; padding: 4px 0; }
-  .rank-row .login { color: var(--text); }
-  .rank-row .count { color: var(--muted); }
-
-  /* 注：不给 .rank-row/.repo-row 常驻 will-change——几十行各占一个合成层反而拖慢
+  /* 注：不给 .repo-row 常驻 will-change——几十行各占一个合成层反而拖慢
      渲染。FLIP 只在动画期间临时加，动画结束由 JS 摘掉。 */
 
   .stream { display: none; flex-direction: column; gap: 12px; margin-top: 16px; }
@@ -211,6 +226,94 @@
 
   .empty, .loading { color: var(--muted); font-size: 13px; padding: 24px 0; }
   .caveat { font-size: 12px; color: var(--muted); margin-top: 12px; }
+
+  /* 两栏布局：左栏 = 现有看板内容，右栏 = 开源软件动态（日报/周报/月报） */
+  .two-col { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 24px; align-items: start; }
+  .col-side { position: sticky; top: 24px; }
+  .side-toolbar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+  .report-panel { margin-top: 60px; }  /* 让日报面板对齐左栏 KPI 卡片起始位置 */
+  .report-controls { display: flex; gap: 8px; margin-bottom: 14px; align-items: center; flex-wrap: wrap; }
+  .report-controls input[type=date] {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--panel);
+  }
+  .report-body { font-size: 13px; line-height: 1.7; color: var(--text); }
+  .report-body .r-head { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+  .report-body .r-sec { font-weight: 600; margin: 14px 0 6px; color: var(--accent-dark); }
+  .report-body ul { margin: 0; padding-left: 18px; }
+  .report-body li { margin: 4px 0; }
+  .report-body a { color: var(--accent-dark); text-decoration: none; }
+  .report-body a:hover { text-decoration: underline; }
+  .report-body .r-empty { color: var(--muted); }
+  .report-body .r-story { padding: 9px 0; border-bottom: 1px solid var(--border); }
+  .report-body .r-story:last-of-type { border-bottom: none; }
+  .report-body .r-story div { margin: 2px 0; }
+  .report-body .r-story div:first-child { font-weight: 600; color: var(--accent-dark); }
+  .report-body .r-story a { color: var(--accent-dark); text-decoration: none; }
+  .report-body .r-story a:hover { text-decoration: underline; }
+  .report-body hr { border: none; border-top: 1px solid var(--border); margin: 8px 0; }
+  /* 社区奖项：左栏宽幅 2×2 网格 */
+  .honors-head-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .honors-head-tools .seg { display: inline-flex; border: 1px solid var(--border);
+                            border-radius: 6px; overflow: hidden; }
+  .honors-head-tools .seg button {
+    border: none; background: var(--panel); color: var(--muted);
+    padding: 6px 14px; font-size: 13px; cursor: pointer;
+  }
+  .honors-head-tools .seg button.active {
+    background: var(--accent); color: #fff;
+  }
+  .honors-panel input[type=month], .honors-panel input[type=number] {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--panel);
+  }
+  .honors-panel input[type=number] { width: 84px; }
+  .honors-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 18px; }
+  .honors-body { font-size: 14px; line-height: 1.6; color: var(--text); }
+  .honor-item {
+    background: var(--accent-light); border-radius: 10px; padding: 14px 16px;
+    border: 1px solid #d8ddf5;
+    box-shadow: 0 2px 6px rgba(31, 34, 80, 0.06);
+  }
+  .honor-item .h-title {
+    font-size: 15px; font-weight: 700; color: var(--accent-dark);
+    margin-bottom: 2px; letter-spacing: 0.2px;
+  }
+  .honor-item .h-desc { color: var(--muted); font-size: 12px; font-weight: 400; margin-left: 6px; }
+  .honor-item .h-ups { margin: 10px 0 0; padding: 0; list-style: none; }
+  .h-up { display: flex; gap: 12px; align-items: flex-start; margin: 12px 0; }
+  .h-up + .h-up { border-top: 1px dashed rgba(79, 95, 217, 0.18); padding-top: 12px; }
+  .h-avatar {
+    width: 40px; height: 40px; border-radius: 50%; flex: 0 0 40px;
+    object-fit: cover; border: 2px solid #fff; background: var(--panel);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+  }
+  .h-avatar-fb {
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 700; color: var(--accent-dark);
+  }
+  .h-up-main { min-width: 0; flex: 1 1 auto; }
+  .h-up-line1 { display: flex; align-items: baseline; gap: 6px; }
+  .h-medal { flex: 0 0 auto; font-size: 15px; }
+  .h-up-line1 a { color: var(--accent-dark); text-decoration: none; font-weight: 700; font-size: 14px; }
+  .h-up-line1 a:hover { text-decoration: underline; }
+  .h-up-line1 .n { color: var(--muted); font-size: 13px; margin-left: auto; font-weight: 500; }
+  .h-up-proj { color: var(--muted); font-size: 12.5px; margin-top: 2px;
+               overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .honors-body .h-empty { color: var(--muted); padding: 16px 0; }
+  @media (max-width: 1080px) {
+    .honors-grid { grid-template-columns: 1fr; }
+    .two-col { grid-template-columns: 1fr; }
+    .col-side { position: static; }
+  }
 
   /* 页脚说明 */
   .site-footer {
@@ -228,9 +331,16 @@
 <div id="barTip"></div>
 <div class="wrap">
   <header>
-    <h1><img class="brand-logo" src="/assets/logo.png" alt="DeepModeling" width="28" height="28">DeepModeling 社区看板</h1>
-    <nav><a href="/yearly">年度排行 →</a></nav>
+    <h1><img class="brand-logo" src="/assets/logo.png" alt="DeepModeling" width="28" height="28">DeepModeling 社区开源软件看板</h1>
+    <nav>
+      <a href="http://62.234.70.81:8000/" class="active" aria-current="page">GitHub 看板</a>
+      <a href="http://62.234.70.81:8001/">媒体看板</a>
+      <a href="http://62.234.70.81:8002/">赛事看板</a>
+    </nav>
   </header>
+
+  <div class="two-col">
+  <div class="col-main">
 
   <div class="range-bar" id="rangeBar">
     <button data-days="7">7 天</button>
@@ -257,10 +367,11 @@
   <section>
     <div class="panel">
       <div class="panel-head">
-        <h2>活动热力 <span class="hint">按天事件数</span></h2>
+        <h2>活动热力</h2>
         <select class="picker" id="chartTypeSelect" title="切换图表类型">
           <option value="bar">柱形图</option>
           <option value="line">折线图</option>
+          <option value="compare">各软件对比</option>
         </select>
       </div>
       <div class="chart-box"><canvas id="timelineChart"></canvas></div>
@@ -284,13 +395,17 @@
   <section>
     <div class="panel">
       <div class="panel-head">
-        <h2>贡献者排行 <span class="hint">基于 PR/Issue，commit 作者未记录，见「年度排行」</span></h2>
-        <span class="toggle-link" id="rankToggleTop" hidden></span>
+        <h2>社区活跃榜 <span class="hint">PR/Issue 口径，排除机器人</span></h2>
+        <span class="honors-head-tools">
+          <span class="seg" id="honorsSeg">
+            <button data-scope="month" class="active">本月</button>
+            <button data-scope="year">年度</button>
+          </span>
+          <span id="honorsPicker"></span>
+          <a class="yearly-link" href="/yearly">查看完整排行</a>
+        </span>
       </div>
-      <div class="rank-list" id="rankList"></div>
-      <div class="more-bar" id="rankMoreBar" hidden>
-        <button class="more-btn" id="rankToggleBottom"></button>
-      </div>
+      <div class="honors-body honors-grid" id="honorsBody">加载中…</div>
     </div>
   </section>
 
@@ -309,6 +424,26 @@
     <p class="row">统计口径受限于 GitHub API 与抓取窗口，数值仅供参考，不作为考核依据。</p>
     <p class="row">本看板由 AISI 开源社区部门维护，如有疑问或数据勘误，请通过飞书联系 18376072883。</p>
   </footer>
+  </div>
+
+  <aside class="col-side">
+    <div class="side-toolbar"><a class="yearly-link" href="/yearly">年度排行</a></div>
+    <div class="panel report-panel">
+      <div class="panel-head">
+        <h2>开源软件动态</h2>
+      </div>
+      <div class="report-controls">
+        <select class="picker" id="reportType" title="选择报告类型">
+          <option value="daily">日报</option>
+          <option value="weekly">周报</option>
+          <option value="monthly">月报</option>
+        </select>
+        <span id="reportPicker"></span>
+      </div>
+      <div class="report-body" id="reportBody">加载中…</div>
+    </div>
+  </aside>
+  </div>
 </div>
 
 <script>
@@ -387,6 +522,72 @@ function renderKpis(s) {
 }
 
 let lastTimelineRows = [];   // 切图表类型时不重新请求，直接用上次的数据重绘
+let lastTimelineCompare = null;  // 「各软件对比」数据 {dates, series}
+let timelineIsCompare = false;
+
+const COMPARE_COLORS = ["#4f5fd9", "#2e9e5b", "#e8590c", "#0e9aa7", "#c026d3",
+                        "#e5484d", "#b8860b", "#7a7a8c", "#0ca678"];
+
+// ---- 时间粒度：按跨度自动分桶（天/周/月），避免 3 个月/半年时横轴挤成一团 ----
+function spanDays() {
+  if (range.from && range.to) {
+    const f = new Date(range.from + "T00:00:00");
+    const t = new Date(range.to + "T00:00:00");
+    return Math.round((t - f) / 86400000) + 1;
+  }
+  return Number(range.days) || 30;
+}
+function pickGranularity() {
+  const s = spanDays();
+  if (s <= 31) return "day";
+  if (s <= 183) return "week";   // 半年约 182 天
+  return "month";
+}
+function bucketKey(dateStr, gran) {
+  if (gran === "day") return dateStr;
+  if (gran === "week") {
+    const p = dateStr.split("-").map(Number);
+    const dt = new Date(p[0], p[1] - 1, p[2]);
+    dt.setDate(dt.getDate() - ((dt.getDay() + 6) % 7));  // 回退到周一
+    return dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") +
+           "-" + String(dt.getDate()).padStart(2, "0");
+  }
+  return dateStr.slice(0, 7);   // YYYY-MM
+}
+function shortLabel(k, gran) { return gran === "month" ? k : k.slice(5); }
+
+function aggregateTimeline(rows, gran) {
+  if (gran === "day") {
+    return { labels: rows.map(r => shortLabel(r.date, gran)), data: rows.map(r => r.count) };
+  }
+  const byKey = new Map();
+  for (const r of rows) {
+    const k = bucketKey(r.date, gran);
+    byKey.set(k, (byKey.get(k) || 0) + r.count);
+  }
+  const keys = [...byKey.keys()].sort();
+  return { labels: keys.map(k => shortLabel(k, gran)), data: keys.map(k => byKey.get(k) || 0) };
+}
+function aggregateCompare(tbr, gran) {
+  if (gran === "day") {
+    return { labels: tbr.dates.map(d => shortLabel(d, gran)), series: tbr.series };
+  }
+  const keySet = new Set(), keys = [];
+  for (const d of tbr.dates) {
+    const k = bucketKey(d, gran);
+    if (!keySet.has(k)) { keySet.add(k); keys.push(k); }
+  }
+  keys.sort();
+  const series = tbr.series.map(s => {
+    const byKey = new Map();
+    for (let i = 0; i < tbr.dates.length; i++) {
+      const k = bucketKey(tbr.dates[i], gran);
+      byKey.set(k, (byKey.get(k) || 0) + s.counts[i]);
+    }
+    return { repo: s.repo, counts: keys.map(k => byKey.get(k) || 0) };
+  });
+  return { labels: keys.map(k => shortLabel(k, gran)), series };
+}
 
 function timelineDataset(data, ctx) {
   const gradient = ctx.createLinearGradient(0, 0, 0, 260);
@@ -404,12 +605,72 @@ function timelineDataset(data, ctx) {
     : { data, backgroundColor: gradient, borderRadius: 3, barPercentage: 0.7 };
 }
 
+function buildCompareChart(ctx, tbr, dur) {
+  if (timelineChart) timelineChart.destroy();
+  const agg = tbr ? aggregateCompare(tbr, pickGranularity()) : { labels: [], series: [] };
+  const labels = agg.labels;
+  const datasets = (agg.series || []).map((s, i) => {
+    const isOther = s.repo === "其他";
+    const c = isOther ? "#a5adc4" : COMPARE_COLORS[i % COMPARE_COLORS.length];
+    return {
+      label: s.repo, data: s.counts,
+      borderColor: c, backgroundColor: c,
+      borderWidth: 2, fill: false, tension: 0.32,
+      borderDash: isOther ? [6, 4] : undefined,
+      pointRadius: labels.length > 60 ? 0 : 2.5,
+      pointHoverRadius: 4, pointBackgroundColor: c,
+    };
+  });
+  timelineChart = new Chart(ctx, {
+    type: "line",
+    data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      animation: { duration: dur, easing: "easeOutQuart" },
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        tooltip: {
+          // 悬停项按当前纵坐标值降序；「其他」是合并杂项固定排最后；值为 0 不显示
+          itemSort: (a, b) => {
+            const ao = a.dataset.label === "其他", bo = b.dataset.label === "其他";
+            if (ao !== bo) return ao ? 1 : -1;
+            return b.parsed.y - a.parsed.y;
+          },
+          filter: (item) => item.parsed.y > 0,
+        },
+        legend: { display: true, position: "bottom", align: "center", padding: 10,
+                  labels: { boxWidth: 14, boxHeight: 6, font: { size: 13 }, color: "#6b6f8a", padding: 18 } },
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { maxTicksLimit: 10, color: "#6b6f8a", font: { size: 11 } } },
+        y: { beginAtZero: true, grid: { color: "#eef0f8" }, ticks: { color: "#6b6f8a", font: { size: 11 } } },
+      },
+    },
+  });
+}
+
 function renderTimeline(rows) {
   lastTimelineRows = rows;
-  const labels = rows.map(r => r.date);
-  const data = rows.map(r => r.count);
   const ctx = document.getElementById("timelineChart").getContext("2d");
   const dur = prefersReduced() ? 0 : 600;
+  const gran = pickGranularity();
+
+  if (chartType === "compare") {
+    timelineIsCompare = true;
+    buildCompareChart(ctx, lastTimelineCompare, dur);
+    return;
+  }
+
+  // 从「各软件对比」切回单线柱形/折线：结构不同，强制重建
+  if (timelineIsCompare) {
+    timelineIsCompare = false;
+    if (timelineChart) timelineChart.destroy();
+    timelineChart = null;
+  }
+
+  const agg = aggregateTimeline(rows, gran);
+  const labels = agg.labels;
+  const data = agg.data;
 
   // 首次：建图表。之后一律走 update()——destroy + new Chart 是"瞬间替换"，
   // 不会有任何补间，这正是原来切换时图表生硬跳变的根源。
@@ -441,7 +702,6 @@ function renderTimeline(rows) {
 }
 
 const REPO_COLLAPSED = 12;   // 默认展示的仓库数
-const RANK_COLLAPSED = 10;   // 默认展示的贡献者数
 
 /**
  * FLIP：先量旧位置，重建 DOM，再用反向 transform 把新节点"按"回旧位置，
@@ -594,63 +854,6 @@ function keepPanelInView(anchorId) {
   if (top < 0) el.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-let rankRows = [];
-let rankExpanded = false;
-
-function renderRanking(rows) {
-  rankRows = rows;
-  const el = document.getElementById("rankList");
-  const moreBar = document.getElementById("rankMoreBar");
-  const topLink = document.getElementById("rankToggleTop");
-
-  if (!rows.length) {
-    el.innerHTML = '<div class="empty">这段时间没有 PR/Issue 作者记录</div>';
-    moreBar.hidden = topLink.hidden = true;
-    return;
-  }
-
-  const shown = rankExpanded ? rows : rows.slice(0, RANK_COLLAPSED);
-  // 先记下旧次数，重建后从旧值滚到新值（新出现的行没有旧值，直接落值）
-  const prevCounts = new Map();
-  for (const row of el.children) {
-    const c = row.querySelector(".count");
-    if (c) prevCounts.set(row.dataset.login, Number(c.dataset.v));
-  }
-
-  // 名次单独成列：FLIP 靠 data-login 认人，序号变了不影响它认行
-  flip(el, (row) => row.dataset.login, () => {
-    el.innerHTML = shown.map((r, i) => `
-      <div class="rank-row" data-login="${r.login}">
-        <span class="login">${i + 1}. ${r.login}</span>
-        <span class="count" data-v="${r.count}" data-prev="${prevCounts.has(r.login) ? prevCounts.get(r.login) : ""}">${r.count} 次</span>
-      </div>`).join("");
-  });
-
-  // 只给名次变化或数值变化的行做数字补间：10 行全部跑 rAF 会明显拖慢切换
-  for (const row of el.children) {
-    const c = row.querySelector(".count");
-    if (!c || c.dataset.prev === "") continue;
-    const from = Number(c.dataset.prev), to = Number(c.dataset.v);
-    if (from === to) continue;
-    countUp(c, from, to, (v) => `${Math.round(v)} 次`);
-  }
-
-  const hasMore = rows.length > RANK_COLLAPSED;
-  moreBar.hidden = !hasMore;
-  topLink.hidden = !hasMore;
-  if (hasMore) {
-    const label = rankExpanded ? "收起 ↑" : `展开全部 ${rows.length} 人 ↓`;
-    document.getElementById("rankToggleBottom").textContent = label;
-    topLink.textContent = label;
-  }
-}
-
-function toggleRank() {
-  rankExpanded = !rankExpanded;
-  renderRanking(rankRows);
-  if (!rankExpanded) keepPanelInView("rankToggleTop");
-}
-
 function renderStream(rows) {
   const el = document.getElementById("stream");
   if (!rows.length) { el.innerHTML = '<div class="empty">这段时间没有事件</div>'; return; }
@@ -698,41 +901,27 @@ function setLoading(on, text) {
 }
 
 /**
- * 五个面板各自请求、各自渲染，不再 Promise.all 一起等。
- * 原来必须等最慢的那个请求回来才统一出图，所以整页会先僵住、再同时跳变；
- * 拆开之后先回来的先动，感知上快很多，也更容易看清是哪块在等。
+ * 单请求 /api/all：一次扫表返回全部分面板数据，各面板原地渲染。
+ * 合并前 5 个接口各全表读一遍 events.db（各约 100ms），数据涨到 2 万行后
+ * 切换/刷新明显卡顿；合并后同一份 events 只扫一次，一次网络往返拿全。
  */
 async function loadAll() {
   const token = ++loadToken;
-  const pending = new Set(["汇总", "仓库", "排行", "热力", "事件"]);
   setLoading(true, "加载中…");
-
-  const done = (name) => {
-    pending.delete(name);
-    if (token === loadToken && pending.size) {
-      setLoading(true, `加载中…（还差 ${pending.size} 项）`);
-    }
-  };
-
-  const task = (name, path, params, render) =>
-    fetchJson(path, params)
-      .then((data) => { if (token === loadToken) render(data); })
-      .catch((e) => { if (token === loadToken) console.warn(name, e); })
-      .finally(() => done(name));
-
-  await Promise.all([
-    task("汇总", "/api/summary", null, renderKpis),
-    task("仓库", "/api/repos", null, renderRepos),
-    // 取全量：展开/收起在前端切片，避免点“展开”时再跑一趟请求。
-    // 单个时间窗内作者数最多几百，传输量可忽略
-    task("排行", "/api/contributors", { limit: "0" }, renderRanking),
-    task("热力", "/api/timeline", null, renderTimeline),
-    task("事件", "/api/events", { limit: 20 }, renderStream),
-  ]);
-
-  if (token !== loadToken) return;
-  updateRepoHeading();
-  setLoading(false);
+  try {
+    const data = await fetchJson("/api/all", { limit: 20 });
+    if (token !== loadToken) return;
+    renderKpis(data.summary);
+    renderRepos(data.repos);
+    lastTimelineCompare = data.timeline_by_repo;
+    renderTimeline(data.timeline);
+    renderStream(data.events);
+    updateRepoHeading();
+  } catch (e) {
+    if (token === loadToken) console.warn("load all", e);
+  } finally {
+    if (token === loadToken) setLoading(false);
+  }
 }
 
 function updateRepoHeading() {
@@ -793,8 +982,6 @@ async function loadRepoOptions() {
 // 展开/收起：标题旁和底部两个入口指向同一个状态
 ["repoToggleTop", "repoToggleBottom"].forEach(id =>
   document.getElementById(id).addEventListener("click", toggleRepos));
-["rankToggleTop", "rankToggleBottom"].forEach(id =>
-  document.getElementById(id).addEventListener("click", toggleRank));
 
 document.getElementById("streamToggle").addEventListener("click", () => {
   const el = document.getElementById("stream");
@@ -827,6 +1014,258 @@ loadAll();
     const m = await res.json();
     if (m.updated_at) document.getElementById("updatedAt").textContent = m.updated_at;
   } catch (e) { /* 拿不到就保持占位符 */ }
+})();
+
+// ---------------- 右栏 开源软件动态（日报/周报/月报） ----------------
+let reportType = "daily";
+// 三种类型各自独立记忆「用户选中的日期」，避免切类型时互相污染：
+// 月报会把日期改成「月初」、周报改成「周一」，若不分开，切回日报时
+// 默认值就漂移到月初/周一，导致「选不回来」。
+let reportSel = { daily: "", weekly: "", monthly: "" };
+let reportToday = "";    // 「今天」（东八区）固定值，日报日期上限用它，不受选中值漂移影响
+
+function currentReportDate() { return reportSel[reportType]; }
+
+function escHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function reportRangeLabel(d) {
+  if (d.type === "daily") return d.date;
+  // weekly/monthly：end 是半开区间（次日/次月 1 号），往前推一天得到显示用的末天
+  const endDay = new Date(Date.parse(d.end) - 86400000).toISOString().slice(0, 10);
+  return `${d.start.slice(0, 10)} ~ ${endDay}`;
+}
+
+function renderReport(d) {
+  const box = document.getElementById("reportBody");
+  if (d.from_archive) {
+    // 飞书推送时落盘的 LLM 精选报告：后端已转 HTML，直接展示
+    box.innerHTML = d.html;
+    return;
+  }
+  const typeLabel = { daily: "日报", weekly: "周报", monthly: "月报" }[d.type] || "报告";
+  const total = d.commit_count + d.merged_prs.length + d.opened_prs.length + d.issues.length;
+  const parts = [`<div class="r-head">${reportRangeLabel(d)} ${typeLabel}</div>`];
+
+  if (!total) {
+    parts.push('<div class="r-empty">本期无更新</div>');
+  } else {
+    parts.push(`<div>提交 ${d.commit_count} · 合并 PR ${d.merged_prs.length} · ` +
+               `新建 PR ${d.opened_prs.length} · issue ${d.issues.length}</div>`);
+    parts.push(`<div class="r-empty">贡献者 ${d.contributors} 人 · 涉及 ${d.repos} 个仓库</div>`);
+    const itemHtml = (p) => `<li>${escHtml(p.repo)} #${p.number} ` +
+      `<a href="${escHtml(p.url)}" target="_blank" rel="noopener">${escHtml(p.title)}</a></li>`;
+    if (d.merged_prs.length) {
+      parts.push('<div class="r-sec">合并的 PR</div><ul>' + d.merged_prs.map(itemHtml).join("") + '</ul>');
+    }
+    if (d.opened_prs.length) {
+      parts.push('<div class="r-sec">新建的 PR</div><ul>' + d.opened_prs.map(itemHtml).join("") + '</ul>');
+    }
+    if (d.issues.length) {
+      parts.push('<div class="r-sec">新增 issue</div><ul>' + d.issues.map(itemHtml).join("") + '</ul>');
+    }
+  }
+  box.innerHTML = parts.join("");
+}
+
+async function loadReport() {
+  const box = document.getElementById("reportBody");
+  try {
+    const res = await fetch(`/api/report?type=${reportType}&date=${currentReportDate()}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    renderReport(data);
+    syncPickerTo(data);
+  } catch (e) {
+    box.innerHTML = `<div class="r-empty">报告加载失败：${escHtml(e.message)}</div>`;
+  }
+}
+
+// 后端回退到上一期存档时，把选择器也对齐到真正展示的那一期（月报显示 11 月，
+// 那下拉框也停在 11 月，而不是用户最初选的 12 月）。
+function syncPickerTo(d) {
+  if (!d.from_archive || !d.display_date) return;
+  const box = document.getElementById("reportPicker");
+  if (reportType === "daily") {
+    const el = box.querySelector("#reportDate");
+    if (el) el.value = d.display_date;
+  } else if (reportType === "weekly") {
+    const el = box.querySelector("#reportWeek");
+    if (el) el.value = isoWeekOf(d.display_date);
+  } else {
+    const el = box.querySelector("#reportMonth");
+    if (el) el.value = d.display_date.slice(0, 7);
+  }
+}
+
+// 周报/月报的值选择器：日报=日期，周报=周，月报=月。
+function isoWeekOf(d) {
+  // 东八区日期 → 所在 ISO 周 "YYYY-Www"（用周一作锚）。
+  // 全程用纯 UTC 日历（构造 + 读取都是 UTC），与 mondayOfWeek 互逆。
+  // 坑：若用 "T00:00:00+08:00" 构造再读 getUTCDay()，东八区零点 = UTC 前一天 16:00，
+  // 周一的日子会被读成周日、周编号整体偏一周（如 2026-12-14 从 W51 错算成 W50）。
+  const dt = new Date(d + "T00:00:00Z");
+  const dow = (dt.getUTCDay() + 6) % 7;            // 0=周一
+  const monday = new Date(dt.getTime() - dow * 86400000);
+  const thursday = new Date(monday.getTime() + 3 * 86400000);
+  const year = thursday.getUTCFullYear();
+  const jan4 = new Date(Date.UTC(year, 0, 4));
+  const jDow = (jan4.getUTCDay() + 6) % 7;
+  const week1Mon = new Date(jan4.getTime() - jDow * 86400000);
+  const week = Math.round((monday.getTime() - week1Mon.getTime()) / (7 * 86400000)) + 1;
+  return `${year}-W${String(week).padStart(2, "0")}`;
+}
+function mondayOfWeek(weekVal) {
+  // "YYYY-Www" → 周一日期 "YYYY-MM-DD"
+  const m = /^(\d{4})-W(\d{2})$/.exec(weekVal);
+  if (!m) return "";
+  const year = Number(m[1]), week = Number(m[2]);
+  const jan4 = new Date(Date.UTC(year, 0, 4));
+  const jDow = (jan4.getUTCDay() + 6) % 7;
+  const week1Mon = new Date(jan4.getTime() - jDow * 86400000);
+  return new Date(week1Mon.getTime() + (week - 1) * 7 * 86400000)
+    .toISOString().slice(0, 10);
+}
+
+function renderReportPicker() {
+  const box = document.getElementById("reportPicker");
+  if (reportType === "daily") {
+    box.innerHTML = `<input type="date" id="reportDate" max="${reportToday}">`;
+    const el = document.getElementById("reportDate");
+    el.value = currentReportDate();
+    el.addEventListener("change", (e) => { reportSel.daily = e.target.value; loadReport(); });
+  } else if (reportType === "weekly") {
+    box.innerHTML = `<input type="week" id="reportWeek">`;
+    const el = document.getElementById("reportWeek");
+    el.value = isoWeekOf(currentReportDate());
+    el.addEventListener("change", (e) => {
+      reportSel.weekly = mondayOfWeek(e.target.value) || currentReportDate();
+      loadReport();
+    });
+  } else {
+    box.innerHTML = `<input type="month" id="reportMonth">`;
+    const el = document.getElementById("reportMonth");
+    el.value = currentReportDate().slice(0, 7);
+    el.addEventListener("change", (e) => {
+      reportSel.monthly = e.target.value ? e.target.value + "-01" : currentReportDate();
+      loadReport();
+    });
+  }
+}
+
+(function initReport() {
+  // 默认今天（东八区），三种类型都用今天作初始值
+  const now = new Date();
+  const cst = new Date(now.getTime() + (now.getTimezoneOffset() + 480) * 60000);
+  reportToday = cst.toISOString().slice(0, 10);
+  reportSel = { daily: reportToday, weekly: reportToday, monthly: reportToday };
+  renderReportPicker();
+})();
+
+document.getElementById("reportType").addEventListener("change", (e) => {
+  reportType = e.target.value;
+  renderReportPicker();
+  loadReport();
+});
+
+loadReport();
+
+// ---------------- 社区奖项（本月/年度，左栏中间 2×2 网格） ----------------
+let honorsScope = "month";   // month | year
+let honorsMonth = "";        // scope=month 时的 YYYY-MM
+let honorsYear = "";         // scope=year 时的 YYYY
+
+function cstNow() {
+  const now = new Date();
+  return new Date(now.getTime() + (now.getTimezoneOffset() + 480) * 60000);
+}
+
+function renderHonors(res) {
+  const box = document.getElementById("honorsBody");
+  const awards = res.awards || [];
+  if (!awards.some(a => a.top && a.top.length)) {
+    box.innerHTML = '<div class="h-empty">该时段暂无数据</div>';
+    return;
+  }
+  const medals = ["🥇", "🥈", "🥉"];
+  box.innerHTML = awards.map(a => {
+    if (!a.top || !a.top.length) return "";
+    const ups = a.top.map((p, i) => {
+      // 活跃项目：列前 2 个，超出用「等 N 个项目」折叠
+      const pros = p.projects || [];
+      const shown = pros.slice(0, 2).map(pp => `${escHtml(pp.repo)}(${pp.count})`).join(" · ");
+      const more = p.project_total > 2 ? ` 等 ${p.project_total} 个项目` : "";
+      return `<li class="h-up">
+        <img class="h-avatar" src="${escHtml(p.avatar_url)}" alt="" loading="lazy"
+             onerror="this.onerror=null;this.replaceWith(Object.assign(document.createElement('span'),{className:'h-avatar h-avatar-fb',textContent:'${escHtml(p.login).charAt(0).toUpperCase()}'}))">
+        <div class="h-up-main">
+          <div class="h-up-line1">
+            <span class="h-medal">${medals[i] || ""}</span>
+            <a href="/contributor/${encodeURIComponent(p.login)}">${escHtml(p.login)}</a>
+            <span class="n">${p.value} 次</span>
+          </div>
+          <div class="h-up-proj">活跃于 ${shown}${more}</div>
+        </div>
+      </li>`;
+    }).join("");
+    return `<div class="honor-item">
+      <div class="h-title">${escHtml(a.label)} <span class="h-desc">${escHtml(a.desc)}</span></div>
+      <ol class="h-ups">${ups}</ol>
+    </div>`;
+  }).join("");
+}
+
+async function loadHonors() {
+  const box = document.getElementById("honorsBody");
+  const q = honorsScope === "year" ? `year=${honorsYear}` : `month=${honorsMonth}`;
+  try {
+    const res = await fetch(`/api/honors?${q}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    renderHonors(await res.json());
+  } catch (e) {
+    box.innerHTML = `<div class="h-empty">奖项加载失败：${escHtml(e.message)}</div>`;
+  }
+}
+
+// 月份/年份选择器：月份用 type=month，年份用数字输入框（type=year 兼容性差）
+function renderHonorsPicker() {
+  const box = document.getElementById("honorsPicker");
+  if (honorsScope === "year") {
+    box.innerHTML = `<input type="number" id="honorsYearInput" min="2025" max="${honorsYear}" placeholder="年份">`;
+    const el = document.getElementById("honorsYearInput");
+    el.value = honorsYear;
+    el.addEventListener("change", (e) => {
+      const v = Number(e.target.value);
+      if (v >= 2025) { honorsYear = String(v); loadHonors(); }
+    });
+  } else {
+    box.innerHTML = `<input type="month" id="honorsMonthInput" max="${honorsMonth}">`;
+    const el = document.getElementById("honorsMonthInput");
+    el.value = honorsMonth;
+    el.addEventListener("change", (e) => {
+      if (e.target.value) { honorsMonth = e.target.value; loadHonors(); }
+    });
+  }
+}
+
+document.getElementById("honorsSeg").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-scope]");
+  if (!btn || btn.dataset.scope === honorsScope) return;
+  honorsScope = btn.dataset.scope;
+  document.querySelectorAll("#honorsSeg button").forEach(b =>
+    b.classList.toggle("active", b.dataset.scope === honorsScope));
+  renderHonorsPicker();
+  loadHonors();
+});
+
+(function initHonors() {
+  const cst = cstNow();
+  honorsMonth = cst.toISOString().slice(0, 7);
+  honorsYear = cst.toISOString().slice(0, 4);
+  renderHonorsPicker();
+  loadHonors();
 })();
 </script>
 </body>

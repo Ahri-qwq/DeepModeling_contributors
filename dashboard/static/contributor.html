@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>贡献者 · DeepModeling</title>
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #eef0f8;
+    --panel: #ffffff;
+    --border: #e1e3f2;
+    --text: #1e2033;
+    --muted: #6b6f8a;
+    --accent: #4f5fd9;
+    --accent-dark: #3f4bc4;
+    --accent-light: #e4e7fb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    background-image: radial-gradient(at top left, #f4f5ff 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 40px 24px 80px; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0; display: flex; align-items: center; gap: 10px; }
+  .brand-logo { width: 28px; height: 28px; border-radius: 6px; flex: none; display: block; }
+  nav a {
+    display: inline-flex; align-items: center; gap: 6px;
+    color: var(--accent-dark); text-decoration: none; font-size: 14px; font-weight: 600;
+    padding: 8px 16px; border-radius: 8px;
+    background: var(--accent-light); border: 1px solid #d7dafa;
+  }
+  nav a:hover { background: #e0e4fb; }
+
+  .panel {
+    background: radial-gradient(circle farthest-corner at 100% 0%, var(--accent-light) 0%, transparent 100%), var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(31,34,80,0.04);
+    padding: 24px;
+  }
+
+  /* 头部：大头像 + ID + 简介（GitHub 按钮移下去，跟站外账号并列） */
+  .profile-head { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .profile-avatar {
+    width: 72px; height: 72px; border-radius: 50%; flex: 0 0 72px;
+    object-fit: cover; border: 3px solid #fff; background: var(--panel);
+    box-shadow: 0 2px 8px rgba(31,34,80,0.14);
+  }
+  .profile-avatar-fb {
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 30px; font-weight: 700; color: var(--accent-dark);
+  }
+  .profile-id { font-size: 22px; font-weight: 700; color: var(--accent-dark); }
+  .profile-bio { color: var(--muted); font-size: 14px; margin-top: 4px; max-width: 560px; }
+
+  /* 平台按钮：GitHub + 站外账号并列。有链接的纯白凸起可点，无链接的半透明弱化。
+   实线边框 + 外阴影让按钮"浮"在卡片上，比 inset 描边更有层次。 */
+  .section-title { font-size: 14px; font-weight: 600; color: var(--text); margin: 28px 0 12px; }
+  .platforms { display: flex; flex-wrap: wrap; gap: 10px; }
+  .pf-item {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 15px; border-radius: 9px; font-size: 13px; font-weight: 600;
+    color: var(--muted); background: rgba(255,255,255,0.5);
+    border: 1px solid var(--border);
+    text-decoration: none;
+  }
+  .pf-item.has-link {
+    color: var(--accent-dark); background: var(--panel);
+    border-color: #d7dafa;
+    box-shadow: 0 2px 5px rgba(31,34,80,0.08);
+  }
+  .pf-item.has-link:hover { border-color: var(--accent); box-shadow: 0 3px 8px rgba(31,34,80,0.14); }
+  .pf-item .pf-tag { font-weight: 700; }
+  .pf-item .pf-status { font-weight: 400; font-size: 12px; color: var(--muted); }
+  .pf-item.has-link .pf-status { color: var(--accent-dark); }
+
+  /* GitHub 模块（独立卡片）：继承 .panel 的渐变背景 */
+  .github-module { margin-top: 20px; }
+  .github-module .gm-head { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 16px; }
+  .github-module .gm-head .gh-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+
+  /* 外部平台模块（知乎/博客卡片）：继承 .panel 渐变 */
+  .ext-module { margin-top: 20px; }
+  .ext-module .gm-head { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 14px; }
+  .ext-module .gm-head .gh-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .ext-module .gh-dot.zh { background: #2c7ae8; }
+  .ext-module .gh-dot.blog { background: #e8590c; }
+  .ext-list { display: flex; flex-direction: column; }
+  .ext-list .tl-item { padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .ext-list .tl-item:last-child { border-bottom: none; }
+  .ext-list .tl-item a { color: var(--accent-dark); text-decoration: none; }
+  .ext-list .tl-item a:hover { text-decoration: underline; }
+  .ext-list .tl-item .tl-meta { color: var(--muted); font-size: 12px; margin-top: 3px; }
+  .ext-list .tl-time { color: var(--muted); font-size: 12px; margin-left: 6px; white-space: nowrap; }
+  .tl-badge.zh { background: #e3efff; color: #1a5fb4; }
+
+  /* 查看更多链接 */
+  .ext-more { display: block; margin-top: 12px; font-size: 13px; font-weight: 600; color: var(--accent-dark); text-decoration: none; }
+  .ext-more:hover { text-decoration: underline; }
+
+  /* 近况分析卡片（LLM 生成） */
+  .insight-module { margin-top: 20px; }
+  .insight-module .gh-dot.insight { background: #7c4fd9; }
+  .insight-module .gm-head { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 12px; }
+  .insight-meta { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--muted); }
+  .reanalyze-btn {
+    margin-left: 8px; flex: 0 0 auto; font-size: 12px; font-weight: 600;
+    color: var(--accent-dark); background: var(--panel); border: 1px solid var(--border);
+    border-radius: 6px; padding: 4px 10px; cursor: pointer;
+  }
+  .reanalyze-btn:hover { border-color: var(--accent); }
+  .reanalyze-btn:disabled { opacity: 0.75; cursor: not-allowed; }
+  .reanalyze-btn.pending { color: #b9830e; border-color: #ecd9a8; background: #fff7e6; }
+  .insight-summary { font-size: 14px; line-height: 1.7; color: var(--text); margin-bottom: 12px; padding: 10px 14px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; }
+  .insight-items { display: flex; flex-direction: column; gap: 8px; }
+  .insight-item { font-size: 13.5px; line-height: 1.6; color: var(--text); padding: 8px 0; border-bottom: 1px dashed rgba(79,95,217,0.15); }
+  .insight-item:last-child { border-bottom: none; }
+  .insight-src {
+    display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 4px;
+    margin-right: 6px; background: #ede9fb; color: #5b3fb0;
+  }
+  .insight-src.github { background: #e4e7fb; color: var(--accent-dark); }
+  .insight-src.zhihu { background: #e3efff; color: #1a5fb4; }
+  .insight-src.博客 { background: #fdeadd; color: #c26a1c; }
+  .insight-time { color: var(--muted); font-size: 12px; margin-left: 6px; }
+
+  /* 活跃度折线图卡片 */
+  .activity-module { margin-top: 20px; }
+  .activity-module .gm-head { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 14px; }
+  .activity-module .gh-dot.act { background: #0e9aa7; }
+  .activity-seg { margin-left: auto; }
+  .activity-module .chart-box { position: relative; height: 260px; }
+
+  /* 知乎统计数一排：可点击跳知乎对应 tab */
+  .zh-stats { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .zh-stat {
+    display: inline-flex; align-items: baseline; gap: 5px;
+    padding: 6px 12px; border-radius: 8px;
+    background: var(--panel); border: 1px solid var(--border);
+    text-decoration: none;
+  }
+  .zh-stat:hover { border-color: var(--accent); }
+  .zh-stat .zs-num { font-size: 16px; font-weight: 700; color: var(--accent-dark); }
+  .zh-stat .zs-label { font-size: 12px; color: var(--muted); }
+
+  /* KPI 小卡（现在属于 GitHub 模块）：纯白 + 弱阴影，从浅紫大卡里浮起 */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+  .stat {
+    padding: 12px 14px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    box-shadow: 0 2px 6px rgba(31,34,80,0.08);
+  }
+  .stat .num { font-size: 22px; font-weight: 700; color: var(--accent-dark); letter-spacing: -0.02em; }
+  .stat .label { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .stat .note { font-size: 11px; color: var(--muted); margin-top: 1px; opacity: 0.85; }
+
+  /* 动态筛选 */
+  .dynamic-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 22px 0 8px; }
+  .dynamic-tools .dt-label { font-size: 13px; color: var(--muted); }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .seg button {
+    border: none; background: var(--panel); color: var(--muted);
+    padding: 5px 12px; font-size: 12px; cursor: pointer; white-space: nowrap;
+  }
+  .seg button.active { background: var(--accent); color: #fff; }
+
+  /* 动态时间线 */
+  .timeline { margin-top: 8px; }
+  .tl-item { padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .tl-item:last-child { border-bottom: none; }
+  .tl-item a { color: var(--accent-dark); text-decoration: none; }
+  .tl-item a:hover { text-decoration: underline; }
+  .tl-item .tl-meta { color: var(--muted); font-size: 12px; margin-top: 3px; }
+  .tl-badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 4px; margin-right: 8px; }
+  .tl-badge.pr { background: #e4e7fb; color: var(--accent-dark); }
+  .tl-badge.issue { background: #fdeadd; color: #c26a1c; }
+  .tl-badge.merged { background: #dff3e4; color: #1e7a3c; }
+  .tl-badge.commit { background: #eceef7; color: #5a6080; }
+
+  .empty, .loading { color: var(--muted); font-size: 13px; padding: 24px 0; }
+
+  .site-footer {
+    margin-top: 48px; padding-top: 20px;
+    border-top: 1px solid var(--border);
+    font-size: 12px; line-height: 1.9; color: var(--muted);
+  }
+  .site-footer .row { margin: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><img class="brand-logo" src="/assets/logo.png" alt="DeepModeling" width="28" height="28">贡献者主页</h1>
+    <nav><a href="/">← 返回看板</a></nav>
+  </header>
+
+  <div id="mainPanel">
+    <div class="loading">加载中…</div>
+  </div>
+
+  <footer class="site-footer">
+    <p class="row">数据来源：DeepModeling 组织下各 GitHub 开源仓库公开记录，每日自动抓取汇总。</p>
+    <p class="row">统计口径受限于 GitHub API 与抓取窗口，数值仅供参考，不作为考核依据。</p>
+    <p class="row">本看板由 AISI 开源社区部门维护，如有疑问或数据勘误，请通过飞书联系 18376072883。</p>
+  </footer>
+</div>
+
+<script>
+function escHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// 从 /contributor/{login} 提取 login
+function loginFromPath() {
+  const m = /^\/contributor\/([^/]+)/.exec(location.pathname);
+  return m ? decodeURIComponent(m[1]) : "";
+}
+
+const login = loginFromPath();
+if (!login) {
+  document.getElementById("mainPanel").innerHTML = '<div class="empty">无效的贡献者链接</div>';
+} else {
+  document.title = `${login} · DeepModeling`;
+  loadProfile(login);
+}
+
+function fmtNum(n) {
+  return n == null ? "—" : String(n);
+}
+
+// 当前筛选状态（动态列表）
+let dynRange = "month";   // month | year | all
+let dynKind = "all";      // all | commit | merged | pr | issue
+let _timelineData = [];
+let _activityData = { github: [], external: [] };  // 活跃度折线图数据
+let actRange = "12";      // 12 | all
+let _activityChart = null;
+
+// 平台全集：GitHub 恒显（系统自动拼 URL）；其余字段在 profile 里填了 URL 才显示，
+// 没填的就隐藏。加新平台只需在这里加一行 + profiles 里填对应 key。
+const PLATFORMS = [
+  { key: "zhihu", label: "知乎" },
+  { key: "blog", label: "博客" },
+  { key: "orcid", label: "ORCID" },
+  { key: "google_scholar", label: "Google Scholar" },
+  { key: "homepage", label: "个人主页" },
+  { key: "linkedin", label: "LinkedIn" },
+  { key: "xiaohongshu", label: "小红书" },
+  { key: "weibo", label: "微博" },
+  { key: "bilibili", label: "B站" },
+  { key: "wechat_mp", label: "公众号" },
+];
+function pfLink(url, label) {
+  return `<a class="pf-item has-link" href="${escHtml(url)}" target="_blank" rel="noopener"><span class="pf-tag">${escHtml(label)}</span><span class="pf-status">↗</span></a>`;
+}
+
+// 知乎卡片：统计数一排（可点跳对应 tab）+ 最近动态（带时间）+ 查看更多
+function zhihuCard(ext, zhihuHome) {
+  const st = ext.zhihu_stats;
+  const acts = ext.zhihu || [];
+  // 各统计项 → 知乎个人主页对应 tab 的路径
+  const tabs = [
+    ["回答", st ? st.answer_count : 0, "answers"],
+    ["视频", st ? st.zvideo_count : 0, "zvideos"],
+    ["提问", st ? st.question_count : 0, "asks"],
+    ["文章", st ? st.articles_count : 0, "posts"],
+    ["专栏", st ? st.columns_count : 0, "columns"],
+  ];
+  const base = (zhihuHome || "").replace(/\/$/, "");
+  const statRow = st
+    ? `<div class="zh-stats">${tabs.map(t =>
+        `<a class="zh-stat" href="${escHtml(base + "/" + t[2])}" target="_blank" rel="noopener" title="查看${t[0]}"><span class="zs-num">${t[1]}</span><span class="zs-label">${t[0]}</span></a>`
+      ).join("")}</div>`
+    : "";
+  const items = acts.map(a => {
+    const kindLabel = a.kind === "answer" ? "回答了" : a.kind === "pin" ? "想法" : "文章";
+    const timeTxt = a.published_at ? `<span class="tl-time">${escHtml(fmtDate(a.published_at))}</span>` : "";
+    return `<div class="tl-item">
+      <span class="tl-badge zh">${escHtml(kindLabel)}</span>
+      <a href="${escHtml(a.url)}" target="_blank" rel="noopener">${escHtml(a.title || a.excerpt)}</a>${timeTxt}
+      ${a.excerpt && a.title ? `<div class="tl-meta">${escHtml(a.excerpt)}</div>` : ""}
+    </div>`;
+  }).join("");
+  return `<div class="panel ext-module">
+    <div class="gm-head"><span class="gh-dot zh"></span>知乎动态</div>
+    ${statRow}
+    <div class="ext-list">${items || '<div class="empty">暂无动态</div>'}</div>
+    <a class="ext-more" href="${escHtml(zhihuHome)}" target="_blank" rel="noopener">查看全部知乎动态 →</a>
+  </div>`;
+}
+
+// 博客卡片：最近博文（带时间）+ 查看更多
+function blogCard(ext, blogHome) {
+  const acts = ext.blog || [];
+  const items = acts.map(a => {
+    const timeTxt = a.published_at ? `<span class="tl-time">${escHtml(fmtDate(a.published_at))}</span>` : "";
+    return `<div class="tl-item">
+      <a href="${escHtml(a.url)}" target="_blank" rel="noopener">${escHtml(a.title)}</a>${timeTxt}
+    </div>`;
+  }).join("");
+  return `<div class="panel ext-module">
+    <div class="gm-head"><span class="gh-dot blog"></span>博客</div>
+    <div class="ext-list">${items || '<div class="empty">暂无博文</div>'}</div>
+    <a class="ext-more" href="${escHtml(blogHome)}" target="_blank" rel="noopener">查看全部博文 →</a>
+  </div>`;
+}
+
+// 把后端给的 published_at（ISO 或时间戳）格式化成 YYYY-MM-DD
+function fmtDate(s) {
+  if (!s) return "";
+  // 可能是 unix 秒数字，也可能是 ISO 串
+  if (/^\d{9,13}$/.test(String(s))) {
+    const n = Number(s);
+    const ms = n > 1e12 ? n : n * 1000;
+    return new Date(ms).toISOString().slice(0, 10);
+  }
+  const d = new Date(s);
+  if (isNaN(d.getTime())) return String(s).slice(0, 10);
+  return d.toISOString().slice(0, 10);
+}
+
+function renderProfile(d) {
+  const p = d.profile || {};
+  const s = d.stats || {};
+  const ext = d.external || {};
+  _timelineData = d.timeline || [];
+
+  // GitHub 恒显，其余填了才显示
+  const pfItems = [pfLink(d.github_url, "GitHub")]
+    .concat(PLATFORMS.filter(pl => p[pl.key]).map(pl => pfLink(p[pl.key], pl.label)))
+    .join("");
+
+  const bio = p.bio ? `<div class="profile-bio">${escHtml(p.bio)}</div>` : "";
+
+  // 近况分析卡片（LLM 生成，只有有人分析过才显示）
+  const insight = ext.insight;
+  const pending = insight && insight.requested_at;
+  const reanalyzeBtn = pending
+    ? `<button class="reanalyze-btn pending" disabled title="更新请求已提交，完成前保持此状态">已请求更新</button>`
+    : `<button class="reanalyze-btn" id="reanalyzeBtn" title="手动触发重新分析（会调用 AI，稍等片刻）">重新分析</button>`;
+  const insightCardHtml = insight && insight.summary
+    ? `<div class="panel insight-module">
+      <div class="gm-head"><span class="gh-dot insight"></span>近况分析
+        <span class="insight-meta">${insight.generated_at ? "更新于 " + escHtml(fmtDate(insight.generated_at)) : ""}</span>
+        ${reanalyzeBtn}
+      </div>
+      <div class="insight-summary">${escHtml(insight.summary)}</div>
+      <div class="insight-items">${(insight.items || []).map(it =>
+        `<div class="insight-item">
+          <span class="insight-src ${escHtml(it.source).toLowerCase() || "gh"}">${escHtml(it.source || "动态")}</span>
+          ${escHtml(it.text || "")}
+          ${it.time ? `<span class="insight-time">${escHtml(it.time)}</span>` : ""}
+        </div>`).join("")}</div>
+    </div>`
+    : "";
+
+  // 活跃度折线图卡片
+  const act = d.activity || {};
+  const activityCardHtml = `<div class="panel activity-module">
+    <div class="gm-head"><span class="gh-dot act"></span>活跃度趋势
+      <span class="seg activity-seg" id="actSeg">
+        <button data-act="12" class="active">近 12 个月</button>
+        <button data-act="all">全部历史</button>
+      </span>
+    </div>
+    <div class="chart-box"><canvas id="activityChart"></canvas></div>
+  </div>`;
+
+  document.getElementById("mainPanel").innerHTML = `
+    <div class="panel">
+      <div class="profile-head">
+        <img class="profile-avatar" src="${escHtml(d.avatar_url)}" alt="" loading="lazy"
+             onerror="this.onerror=null;this.replaceWith(Object.assign(document.createElement('span'),{className:'profile-avatar profile-avatar-fb',textContent:'${escHtml(login).charAt(0).toUpperCase()}'}))">
+        <div>
+          <div class="profile-id">${escHtml(p.name || d.login)} <span style="font-size:14px;font-weight:400;color:var(--muted)">@${escHtml(d.login)}</span></div>
+          ${bio}
+        </div>
+      </div>
+
+      <div class="section-title">对外账号</div>
+      <div class="platforms">${pfItems}</div>
+    </div>
+
+    ${activityCardHtml}
+    ${insightCardHtml}
+
+    <div class="panel github-module">
+      <div class="gm-head"><span class="gh-dot"></span>GitHub 动态</div>
+      <div class="stats">
+        <div class="stat"><div class="num">${fmtNum(s.pr_merged)}</div><div class="label">PR 被合入</div><div class="note">全历史</div></div>
+        <div class="stat"><div class="num">${fmtNum(s.pr_created)}</div><div class="label">PR 创建</div><div class="note">全历史</div></div>
+        <div class="stat"><div class="num">${fmtNum(s.issue_created)}</div><div class="label">Issue 创建</div><div class="note">全历史</div></div>
+        <div class="stat"><div class="num">${fmtNum(s.commits)}</div><div class="label">提交</div><div class="note">近一年口径</div></div>
+        <div class="stat"><div class="num">${fmtNum(s.repo_count)}</div><div class="label">活跃仓库</div><div class="note">全历史</div></div>
+      </div>
+
+      <div class="dynamic-tools">
+        <span class="dt-label">时间</span>
+        <span class="seg" id="segRange">
+          <button data-range="month" class="active">本月</button>
+          <button data-range="year">本年</button>
+          <button data-range="all">全部</button>
+        </span>
+        <span class="dt-label">类型</span>
+        <span class="seg" id="segKind">
+          <button data-kind="all" class="active">全部</button>
+          <button data-kind="commit">提交</button>
+          <button data-kind="merged">合并</button>
+          <button data-kind="pr">PR</button>
+          <button data-kind="issue">Issue</button>
+        </span>
+        <span class="dt-label" id="dynCount" style="margin-left:auto"></span>
+      </div>
+      <div class="timeline" id="timeline"></div>
+    </div>
+    ${ext.zhihu_stats ? zhihuCard(ext, p.zhihu || "") : ""}
+    ${ext.blog && ext.blog.length ? blogCard(ext, p.blog || "") : ""}
+  `;
+
+  document.getElementById("segRange").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-range]");
+    if (!b) return;
+    dynRange = b.dataset.range;
+    document.querySelectorAll("#segRange button").forEach(x => x.classList.toggle("active", x === b));
+    renderTimeline();
+  });
+  document.getElementById("segKind").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-kind]");
+    if (!b) return;
+    dynKind = b.dataset.kind;
+    document.querySelectorAll("#segKind button").forEach(x => x.classList.toggle("active", x === b));
+    renderTimeline();
+  });
+  renderTimeline();
+
+  // 活跃度折线图
+  _activityData = act;
+  renderActivityChart();
+
+  document.getElementById("actSeg").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-act]");
+    if (!b) return;
+    actRange = b.dataset.act;
+    document.querySelectorAll("#actSeg button").forEach(x => x.classList.toggle("active", x === b));
+    renderActivityChart();
+  });
+
+  // 手动重新分析按钮
+  const reBtn = document.getElementById("reanalyzeBtn");
+  if (reBtn) {
+    reBtn.addEventListener("click", async () => {
+      reBtn.disabled = true;
+      reBtn.textContent = "已请求更新";
+      try {
+        const res = await fetch(`/api/contributor/reanalyze?login=${encodeURIComponent(login)}`, { method: "POST" });
+        const r = await res.json();
+        if (res.ok && r.ok) {
+          // 请求已提交，刷新数据（requested_at 已写，按钮会保持「已请求更新」）
+          const fres = await fetch(`/api/contributor?login=${encodeURIComponent(login)}`);
+          if (fres.ok) {
+            renderProfile(await fres.json());
+            // 后台分析几十秒后完成，轮询直到日期变化，自动刷新卡片
+            scheduleInsightPoll();
+          } else {
+            throw new Error(`HTTP ${fres.status}`);
+          }
+        } else {
+          alert(`重新分析失败：${r.error || "未知错误"}`);
+          reBtn.disabled = false;
+          reBtn.textContent = "重新分析";
+        }
+      } catch (err) {
+        alert(`重新分析失败：${err.message}`);
+        reBtn.disabled = false;
+        reBtn.textContent = "重新分析";
+      }
+    });
+  }
+}
+
+// 请求更新后，轮询等后台分析完成（日期变化即完成），最多约 2 分钟
+let _insightPollTimer = null;
+function scheduleInsightPoll() {
+  if (_insightPollTimer) clearInterval(_insightPollTimer);
+  const started = Date.now();
+  _insightPollTimer = setInterval(async () => {
+    try {
+      const fres = await fetch(`/api/contributor?login=${encodeURIComponent(login)}`);
+      if (!fres.ok) return;
+      const d = await fres.json();
+      const ins = d.external && d.external.insight;
+      // 完成标志：requested_at 被清空（说明分析结束）
+      if (!ins || !ins.requested_at) {
+        clearInterval(_insightPollTimer);
+        _insightPollTimer = null;
+        renderProfile(d);   // 刷新卡片显示新结果
+      } else if (Date.now() - started > 120000) {
+        clearInterval(_insightPollTimer);
+        _insightPollTimer = null;
+      }
+    } catch (e) { /* 轮询失败忽略，下次继续 */ }
+  }, 5000);
+}
+
+function kindOf(t) {
+  if (t.kind === "commit") return "commit";
+  if (t.kind === "pr") return t.state === "merged" ? "merged" : "pr";
+  return "issue";
+}
+
+function renderTimeline() {
+  const box = document.getElementById("timeline");
+  const now = new Date();
+  const cst = new Date(now.getTime() + (now.getTimezoneOffset() + 480) * 60000);
+  const curMonth = cst.toISOString().slice(0, 7);   // YYYY-MM
+  const curYear = curMonth.slice(0, 4);              // YYYY
+
+  const filtered = _timelineData.filter(t => {
+    // 类型筛选
+    if (dynKind !== "all" && kindOf(t) !== dynKind) return false;
+    // 时间筛选（t.day 是东八区日期 YYYY-MM-DD）
+    if (dynRange === "month") return (t.day || "").slice(0, 7) === curMonth;
+    if (dynRange === "year") return (t.day || "").slice(0, 4) === curYear;
+    return true;
+  });
+
+  document.getElementById("dynCount").textContent = `${filtered.length} 条`;
+
+  if (!filtered.length) {
+    box.innerHTML = '<div class="empty">该筛选下暂无动态</div>';
+    return;
+  }
+
+  box.innerHTML = filtered.map(t => {
+    let badge;
+    const k = kindOf(t);
+    if (k === "commit") badge = '<span class="tl-badge commit">提交</span>';
+    else if (k === "pr") badge = '<span class="tl-badge pr">PR</span>';
+    else if (k === "merged") badge = '<span class="tl-badge merged">合并</span>';
+    else badge = '<span class="tl-badge issue">Issue</span>';
+    const numTxt = t.number != null ? `#${t.number}` : "";
+    return `<div class="tl-item">
+      ${badge}<a href="${escHtml(t.url)}" target="_blank" rel="noopener">${escHtml(t.repo)}${numTxt}</a> ${escHtml(t.title)}
+      <div class="tl-meta">${escHtml(t.day)}</div>
+    </div>`;
+  }).join("");
+}
+
+// 活跃度折线图：GitHub（PR/issue）+ 外部平台（知乎/博客）按月堆叠
+function renderActivityChart() {
+  const canvas = document.getElementById("activityChart");
+  if (!canvas || !window.Chart) return;
+
+  // 合并两个平台的月度序列，按月对齐
+  const gh = _activityData.github || [];
+  const ext = _activityData.external || [];
+  const monthsSet = new Set();
+  gh.forEach(x => monthsSet.add(x.month));
+  ext.forEach(x => monthsSet.add(x.month));
+  let months = [...monthsSet].sort();
+
+  if (actRange === "12") {
+    months = months.slice(-12);
+  }
+
+  const labels = months;
+  const ghByMonth = Object.fromEntries(gh.map(x => [x.month, x.count]));
+  const extByMonth = Object.fromEntries(ext.map(x => [x.month, x.count]));
+  const ghData = months.map(m => ghByMonth[m] || 0);
+  const extData = months.map(m => extByMonth[m] || 0);
+
+  const ctx = canvas.getContext("2d");
+  if (_activityChart) { _activityChart.destroy(); _activityChart = null; }
+
+  _activityChart = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [
+        { label: "GitHub（PR/Issue）", data: ghData, backgroundColor: "#4f5fd9", borderRadius: 3, barPercentage: 0.7 },
+        { label: "知乎 / 博客", data: extData, backgroundColor: "#f0994f", borderRadius: 3, barPercentage: 0.7 },
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { display: true, position: "bottom",
+                  labels: { boxWidth: 12, boxHeight: 5, font: { size: 12 }, color: "#6b6f8a", padding: 14 } },
+      },
+      scales: {
+        x: { stacked: true, grid: { display: false },
+             ticks: { maxTicksLimit: 12, color: "#6b6f8a", font: { size: 11 } } },
+        y: { stacked: true, beginAtZero: true, grid: { color: "#eef0f8" },
+             ticks: { color: "#6b6f8a", font: { size: 11 } } },
+      },
+    },
+  });
+}
+
+async function loadProfile(name) {
+  const box = document.getElementById("mainPanel");
+  try {
+    const res = await fetch(`/api/contributor?login=${encodeURIComponent(name)}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    renderProfile(await res.json());
+  } catch (e) {
+    box.innerHTML = `<div class="empty">加载失败：${escHtml(e.message)}</div>`;
+  }
+}
+</script>
+</body>
+</html>

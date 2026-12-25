@@ -38,5 +38,9 @@ dist/
 # 凭据文件宁可多拦不可少拦。
 *token*.env
 *.env.local
+# 知乎登录态 Cookie（抓取统计数/动态用），凭据不入库
+.zhihu.env
+# 外部平台内容流缓存库（博客 RSS / 知乎动态），派生数据
+data/external_activities.db
 # 手动修改脚本前的备份，有 git 就不需要
 *.sh.bak

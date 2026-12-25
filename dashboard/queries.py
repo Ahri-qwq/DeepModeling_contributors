@@ -29,6 +29,34 @@ except Exception:  # noqa: BLE001
     # 回退路径不会变成 TypeError。看板只用 in 判断，value 留空即可。
     EXCLUDED_REPOS = {".github": "", "lammps": ""}
 
+try:
+    # 趣味奖项要排除机器人（否则第一名是 njzjz-bot / dependabot / copilot）。
+    # identity.py 只依赖 re + typing，纯标准库，看板引它不会拖进 requests。
+    from contributors.identity import is_bot as _is_bot, is_ai_assistant as _is_ai
+except Exception:  # noqa: BLE001
+    # 兜底：identity 缺了不该让看板起不来，退回同一条硬规则（与 identity 一致：
+    # 只认 [bot] 后缀 + 显式黑名单，禁止子串匹配）。
+    _BOT_BLOCKLIST = {"njzjz-bot", "dependabot", "dependabot-preview",
+                      "renovate", "renovate-bot", "codecov", "codecov-io",
+                      "pre-commit-ci", "github-actions", "web-flow",
+                      "deepmodeling-bot"}
+    _AI_LOGINS = {"copilot", "copilot-swe-agent", "copilot-pull-request-reviewer",
+                  "claude", "devin-ai-integration", "cursoragent", "codex"}
+
+    def _is_bot(login, name="", email=""):  # noqa: ARG001
+        for c in (login, name):
+            if c:
+                low = c.strip().lower()
+                if low.endswith("[bot]") or low in _BOT_BLOCKLIST:
+                    return True
+        return False
+
+    def _is_ai(login, name=""):  # noqa: ARG001
+        for c in (login, name):
+            if c and c.strip().lower() in _AI_LOGINS:
+                return True
+        return False
+
 
 @dataclass
 class EventRow:
@@ -153,6 +181,67 @@ def summary(events: list) -> dict:
     }
 
 
+def report_range(type_: str, date_: str) -> tuple:
+    """战报日期范围（东八区自然日）。
+
+    daily    = 所选日 00:00 ~ 次日 00:00
+    weekly   = 所选日所在周（周一 00:00 ~ 下周一 00:00）
+    monthly  = 所选日所在月（1 号 00:00 ~ 次月 1 号 00:00）
+    """
+    d = _parse_day(date_)
+    if type_ == "weekly":
+        monday = d - timedelta(days=d.weekday())
+        start_day, end_day = monday, monday + timedelta(days=7)
+    elif type_ == "monthly":
+        start_day = d.replace(day=1)
+        if d.month == 12:
+            end_day = d.replace(year=d.year + 1, month=1, day=1)
+        else:
+            end_day = d.replace(month=d.month + 1, day=1)
+    else:  # daily
+        start_day, end_day = d, d + timedelta(days=1)
+    start = datetime(start_day.year, start_day.month, start_day.day,
+                     tzinfo=CST).astimezone(timezone.utc)
+    end = datetime(end_day.year, end_day.month, end_day.day,
+                   tzinfo=CST).astimezone(timezone.utc)
+    return start, end
+
+
+def report(events: list) -> dict:
+    """GitHub 战报聚合：PR（合并/新建）与 issue 分区，附 commit 数、人数、仓库数。
+
+    结构对齐 notify/digest.py 的 Digest 概念（不含 AI 社区故事），供右栏
+    日报/周报/月报直接渲染。
+    """
+    commit_count = 0
+    merged_prs, opened_prs, issues = [], [], []
+    authors: set = set()
+    repos: set = set()
+    for ev in events:
+        if ev.author_login:
+            authors.add(ev.author_login)
+        if ev.repo:
+            repos.add(ev.repo)
+        if ev.kind == "commit":
+            commit_count += 1
+        elif ev.kind == "pr":
+            item = {"repo": ev.repo, "number": ev.number, "title": ev.title,
+                    "url": ev.url, "author": ev.author_login or "",
+                    "state": ev.state or ""}
+            (merged_prs if ev.state == "merged" else opened_prs).append(item)
+        elif ev.kind == "issue":
+            issues.append({"repo": ev.repo, "number": ev.number, "title": ev.title,
+                           "url": ev.url, "author": ev.author_login or ""})
+    return {
+        "commit_count": commit_count,
+        "merged_prs": merged_prs,
+        "opened_prs": opened_prs,
+        "issues": issues,
+        "contributors": len(authors),
+        "repos": len(repos),
+    }
+
+
 def repo_breakdown(events: list) -> list:
     """各仓库的 commit/pr/issue 计数，按总量降序。"""
     by_repo: dict = {}
@@ -181,6 +270,71 @@ def contributor_ranking(events: list, limit: int = 10) -> list:
     return [{"login": login, "count": n} for login, n in ranked]
 
 
+HONOR_DEFS = [
+    {"key": "active", "label": "最活跃", "desc": "PR + Issue 事件总数",
+     "fields": ("pr_created", "pr_merged", "issue_created")},
+    {"key": "pr_author", "label": "PR 达人", "desc": "新开 PR 数",
+     "fields": ("pr_created",)},
+    {"key": "pr_merger", "label": "合入达人", "desc": "PR 被合入数",
+     "fields": ("pr_merged",)},
+    {"key": "issue_helper", "label": "热心 Issue", "desc": "新开 Issue 数",
+     "fields": ("issue_created",)},
+]
+
+
+def honors(events: list, top_n: int = 3) -> dict:
+    """按月/年聚合的趣味奖项（排除 bot 与 AI 助手）。
+
+    口径：PR/Issue 事件（commit 在 events.db 里作者基本缺失，模块开头说明过）。
+    PR 的 state == "merged" 记为「合入」，其余状态（open 等）记为「新开」。
+    每个上榜者额外附带活跃项目（按事件数降序前若干 + 项目总数），前端卡片用。
+    """
+    by_author: dict = {}
+    for ev in events:
+        login = ev.author_login
+        if not login:
+            continue
+        if _is_bot(login) or _is_ai(login):
+            continue
+        rec = by_author.setdefault(login, {
+            "pr_created": 0, "pr_merged": 0, "issue_created": 0,
+            "repos": {},
+        })
+        if ev.kind == "pr":
+            if ev.state == "merged":
+                rec["pr_merged"] += 1
+            else:
+                rec["pr_created"] += 1
+            if ev.repo:
+                rec["repos"][ev.repo] = rec["repos"].get(ev.repo, 0) + 1
+        elif ev.kind == "issue":
+            rec["issue_created"] += 1
+            if ev.repo:
+                rec["repos"][ev.repo] = rec["repos"].get(ev.repo, 0) + 1
+
+    def projects(login):
+        reps = by_author[login]["repos"]
+        ranked = sorted(reps.items(), key=lambda kv: (-kv[1], kv[0]))
+        return [{"repo": r, "count": n} for r, n in ranked]
+
+    awards = []
+    for hd in HONOR_DEFS:
+        def score(login):
+            return sum(by_author[login][f] for f in hd["fields"])
+        ranked = sorted(((login, score(login)) for login in by_author),
+                        key=lambda kv: (-kv[1], kv[0]))[:top_n]
+        awards.append({
+            "key": hd["key"], "label": hd["label"], "desc": hd["desc"],
+            "top": [{"login": login, "value": v,
+                     "github_url": f"https://github.com/{login}",
+                     "avatar_url": f"https://github.com/{login}.png",
+                     "projects": projects(login),
+                     "project_total": len(by_author[login]["repos"])}
+                    for login, v in ranked],
+        })
+    return {"awards": awards}
+
+
 def timeline(events: list) -> list:
     """按天（东八区自然日）聚合的事件数，喂热力图。"""
     by_day: dict = {}
@@ -188,6 +342,33 @@ def timeline(events: list) -> list:
         day = ev.event_dt.astimezone(CST).date().isoformat()
         by_day[day] = by_day.get(day, 0) + 1
     return [{"date": d, "count": n} for d, n in sorted(by_day.items())]
+
+
+def timeline_by_repo(events: list, top_n: int = 8) -> dict:
+    """按天 × 仓库聚合事件数，喂「各软件活跃度对比」多折线图。
+
+    只取事件数最多的 top_n 个仓库各画一条线，其余合并为「其他」，
+    避免几十个仓库糊成一片。
+    """
+    days = sorted({ev.event_dt.astimezone(CST).date().isoformat() for ev in events})
+    by_repo_total: dict = {}
+    by_day_repo: dict = {}
+    for ev in events:
+        day = ev.event_dt.astimezone(CST).date().isoformat()
+        repo = ev.repo or "未知"
+        by_repo_total[repo] = by_repo_total.get(repo, 0) + 1
+        by_day_repo.setdefault(day, {})[repo] = by_day_repo.get(day, {}).get(repo, 0) + 1
+
+    top = [r for r, _ in sorted(by_repo_total.items(), key=lambda kv: -kv[1])[:top_n]]
+    rest = [r for r in by_repo_total if r not in top]
+
+    series = [{"repo": r, "counts": [by_day_repo.get(d, {}).get(r, 0) for d in days]}
+              for r in top]
+    if rest:
+        series.append({"repo": "其他",
+                       "counts": [sum(by_day_repo.get(d, {}).get(r, 0) for r in rest)
+                                  for d in days]})
+    return {"dates": days, "series": series}
 
 
 def event_stream(events: list, kind: Optional[str] = None,
@@ -342,4 +523,80 @@ def data_updated_at(csv_path: str, db_path: str) -> Optional[str]:
         except OSError:
             continue
         return datetime.fromtimestamp(ts, tz=CST).date().isoformat()
+
+
+def contributor_activity(events: list, login: str) -> dict:
+    """某位贡献者的活动画像：累计指标 + 全量动态。
+
+    口径：
+    - 累计 PR/issue = events.db 全历史（commit 作者缺失，见模块开头说明）；
+    - 动态时间线 = 该人的全部 PR/issue/commit 事件，新的在前。
+      动态量级不大（最活跃者约 600 条），一次全量返回，时间/类型筛选放前端
+      本地做，避免每次切筛选都发请求；同时 time 字段带出 ISO 供前端按日期算。
+    """
+    login_l = login.casefold()
+    mine = [e for e in events if e.author_login and e.author_login.casefold() == login_l]
+
+    pr_created = pr_merged = issue_created = 0
+    active_repos: set = set()
+    for e in mine:
+        if e.repo:
+            active_repos.add(e.repo)
+        if e.kind == "pr":
+            if e.state == "merged":
+                pr_merged += 1
+            else:
+                pr_created += 1
+        elif e.kind == "issue":
+            issue_created += 1
+
+    timeline = []
+    for e in sorted(mine, key=lambda x: x.event_dt, reverse=True):
+        timeline.append({
+            "kind": e.kind, "repo": e.repo, "number": e.number,
+            "title": e.title, "url": e.url, "state": e.state,
+            "event_time": e.event_time,
+            # 东八区日期，前端时间筛选（本月/本年）直接按字符串前缀比较
+            "day": e.event_dt.astimezone(CST).date().isoformat(),
+        })
+
+    return {
+        "pr_created": pr_created, "pr_merged": pr_merged,
+        "issue_created": issue_created, "repo_count": len(active_repos),
+        "timeline": timeline,
+    }
+
+
+def monthly_activity(events: list, login: str) -> list:
+    """某贡献者按月（东八区）聚合的 GitHub PR/issue 活跃度，用于个人页折线图。
+
+    只含 PR/issue 事件（commit 作者缺失，模块开头说明过）。返回按月份升序
+    的 [{"month":"YYYY-MM","count":N}]。只统计该 login 的事件。
+    """
+    login_l = login.casefold()
+    by_month: dict = {}
+    for ev in events:
+        if not ev.author_login or ev.author_login.casefold() != login_l:
+            continue
+        if ev.kind not in ("pr", "issue"):
+            continue
+        m = ev.event_dt.astimezone(CST).strftime("%Y-%m")
+        by_month[m] = by_month.get(m, 0) + 1
+    return [{"month": m, "count": n} for m, n in sorted(by_month.items())]
+
+
+def contributor_commits(yearly_rows: list, login: str) -> Optional[int]:
+    """从年度 CSV（summary.csv 汇总行）取某人的近一年 commit 数。
+
+    summary.csv 是「滚动一年」窗口、每晚整表重写，所以这个数是实时更新的
+    近一年累计，不是全历史（见 read_yearly_csv 说明）。找不到返回 None。
+    """
+    login_l = login.casefold()
+    for r in yearly_rows:
+        if (r.get("login") or "").casefold() == login_l:
+            try:
+                return int(r.get("commits") or 0)
+            except (TypeError, ValueError):
+                return None
+    return None
     return None
